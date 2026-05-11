@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTEMA LOGISTICA CLOUD v9.8.9</title>
+    <style>
+        :root {
+            --accent: #FD2000;
+            --bg: #0a0a0a;
+            --surface: #1a1a1a;
+            --text: #ffffff;
+            --text-dim: #b0b0b0;
+            --border: #333;
+            --success: #28a745;
+            --warning: #ffcc00;
+            --danger: #dc3545;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.3s;
+            z-index: 2000;
+        }
+
+        header {
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+            flex-shrink: 0;
+        }
+
+        .logo { font-weight: bold; letter-spacing: 1px; color: var(--accent); font-size: 1.2rem; }
+        
+        .admin-btn {
+            font-size: 0.8em;
+            color: var(--text-dim);
+            cursor: pointer;
+            padding: 8px 15px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .admin-btn:hover, .admin-active { background: var(--accent); color: white; border-color: var(--accent); }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .cloud-status {
+            font-size: 0.7em;
+            padding: 4px 10px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: none;
+        }
+        .status-online { display: inline-block; background: #002200; color: var(--success); border: 1px solid var(--success); }
+
+        .search-container { width: 100%; max-width: 700px; margin-top: 10px; }
+
+        .search-box {
+            width: 100%;
+            background: var(--surface);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 18px 25px;
+            color: white;
+            font-size: 1.2em;
+            outline: none;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+        .search-box:focus { border-color: var(--accent); }
+
+        .results-container {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .item-card {
+            background: var(--surface);
+            padding: 15px 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 6px;
+            border-left: 4px solid var(--success);
+            transition: transform 0.1s;
+        }
+        .item-card.occupied { border-left-color: var(--danger); }
+        .item-card:hover { transform: translateX(5px); background: #252525; }
+
+        .item-info h4 { margin: 0; font-size: 1.1em; }
+        .item-info span { font-size: 0.85em; color: var(--text-dim); }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .modal-content {
+            background: var(--surface);
+            padding: 30px;
+            width: 100%;
+            max-width: 500px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 12px;
+            background: #000;
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        .btn-primary { background: var(--accent); border: none; font-weight: bold; cursor: pointer; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); cursor: pointer; }
+        .btn-danger { background: var(--danger); border: none; font-weight: bold; cursor: pointer; }
+        .btn-success { background: var(--success); border: none; font-weight: bold; cursor: pointer; }
+
+        #detail-screen {
+            display: none;
+            width: 100%;
+            max-width: 600px;
+            background: var(--surface);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            border: 1px solid var(--accent);
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .admin-tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--text-dim); }
+        .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: bold; }
+        .admin-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #222;
+        }
+        .admin-actions { display: flex; gap: 5px; }
+        .small-btn { width: auto; padding: 5px 10px; font-size: 0.7em; margin: 0; }
+    </style>
+</head>
+<body>
+
+<div id="progress-bar"></div>
+
+<header>
+    <div class="logo">LOGISTICS_CLOUD // <span id="count">0</span></div>
+    <div class="admin-btn" id="admin-main-btn" onclick="triggerAdmin()">ACCESSO ADMIN</div>
+</header>
+
+<main id="search-view">
+    <div id="status-tag" class="cloud-status">CONNESSIONE...</div>
+    <div class="search-container">
+        <input type="text" id="mainSearch" class="search-box" placeholder="Cerca oggetto..." oninput="cerca()">
+        <div id="results" class="results-container"></div>
+    </div>
+</main>
+
+<main id="detail-view" style="display:none; align-items: center; justify-content: center;">
+    <div id="detail-screen">
+        <div id="item-status-badge"></div>
+        <div id="detail-content"></div>
+        <div id="action-buttons" style="margin-top: 20px;"></div>
+        <button class="btn-outline" style="margin-top: 20px;" onclick="closeDetail()">Chiudi</button>
+    </div>
+</main>
+
+<div id="modal-auth" class="modal">
+    <div class="modal-content">
+        <h3>AREA PROTETTA</h3>
+        <input type="password" id="auth-pass" placeholder="Password">
+        <button class="btn-primary" onclick="checkAuth()">Accedi</button>
+        <button class="btn-outline" onclick="closeModals()">Annulla</button>
+    </div>
+</div>
+
+<div id="modal-admin-panel" class="modal">
+    <div class="modal-content">
+        <h2 style="color: var(--accent); margin-top: 0;">GESTIONE MAGAZZINO</h2>
+        <div class="admin-tabs">
+            <div class="tab active" id="t-list" onclick="switchTab('list')">Modifica/Rimuovi</div>
+            <div class="tab" id="t-add" onclick="switchTab('add')">Nuovo Oggetto</div>
+        </div>
+
+        <div id="admin-list-sec">
+            <input type="text" id="adminFilter" placeholder="Filtra oggetti..." oninput="renderAdminList()">
+            <div id="admin-items-container" style="margin-top: 15px;"></div>
+        </div>
+
+        <div id="admin-add-sec" style="display: none;">
+            <input type="text" id="add-nome" placeholder="NOME OGGETTO">
+            <select id="add-tipo">
+                <option value="ARMADIO">ARMADIO</option>
+                <option value="SCAFFALE">SCAFFALE</option>
+                <option value="CASSETTO">CASSETTO</option>
+                <option value="TABELLONE">TABELLONE</option>
+            </select>
+            <input type="text" id="add-pos" placeholder="SETTORE (Es: A, B)">
+            <input type="number" id="add-rip" placeholder="RIPIANO">
+            <input type="text" id="add-sez" placeholder="SEZIONE (Es: SX, CN, DX)">
+            <input type="text" id="add-pro" placeholder="PROFONDITÀ (Es: D, R)">
+            <button class="btn-primary" onclick="cloudAction('add')">Salva nel Cloud</button>
+        </div>
+
+        <button class="btn-outline" style="margin-top: 20px;" onclick="closeModals()">Esci dal Pannello</button>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby2bLZnrJBptPT-wBfLoONidYoPmo13v3SW0H6-kCADw3kMcyPLe5O2FkXEVU5E8mmN/exec"; 
+    
+    let db = [];
+    let isAdmin = false;
+    let currentItem = null;
+
+    window.onload = () => syncWithCloud();
+
+    window.processCloudData = function(data) {
+        if (data && Array.isArray(data)) {
+            db = data;
+            const status = document.getElementById('status-tag');
+            status.innerText = "CLOUD ONLINE";
+            status.className = "cloud-status status-online";
+            status.style.display = "inline-block";
+            updateCount();
+            if(document.getElementById('modal-admin-panel').style.display === 'flex') renderAdminList();
+            setLoading(0);
+        }
+    };
+
+    function syncWithCloud() {
+        setLoading(30);
+        const script = document.createElement('script');
+        script.src = `${SCRIPT_URL}?callback=processCloudData&t=${Date.now()}`;
+        document.body.appendChild(script);
+    }
+
+    function cerca() {
+        const q = document.getElementById('mainSearch').value.toUpperCase();
+        const container = document.getElementById('results');
+        container.innerHTML = "";
+        if(q.length < 1) return;
+
+        db.filter(o => o.nome && o.nome.toString().toUpperCase().includes(q)).forEach(o => {
+            const stat = String(o.stato || "").toUpperCase();
+            const isOcc = stat === "OCCUPATO" || stat === "IN USO";
+            const div = document.createElement('div');
+            div.className = `item-card ${isOcc ? 'occupied' : ''}`;
+            div.innerHTML = `
+                <div class="item-info">
+                    <h4>${o.nome}</h4>
+                    <span style="color:${isOcc ? 'var(--danger)' : 'var(--success)'}">${isOcc ? '● OCCUPATO' : '● DISPONIBILE'}</span>
+                </div>
+                <div class="item-loc"><span>${o.id || ''} / R${o.ripiano || '0'}</span></div>
+            `;
+            div.onclick = () => showDetail(o);
+            container.appendChild(div);
+        });
+    }
+
+    function showDetail(o) {
+        currentItem = o;
+        const stat = String(o.stato || "").toUpperCase();
+        const isOcc = stat === "OCCUPATO" || stat === "IN USO";
+        document.getElementById('search-view').style.display = 'none';
+        document.getElementById('detail-view').style.display = 'flex';
+        document.getElementById('detail-screen').style.display = 'block';
+
+        document.getElementById('item-status-badge').innerHTML = `
+            <span class="status-badge" style="background:${isOcc ? 'var(--danger)' : 'var(--success)'}">
+                ${isOcc ? 'IN USO' : 'DISPONIBILE'}
+            </span>
+        `;
+        
+        document.getElementById('detail-content').innerHTML = `
+            <h1 style="margin:5px 0">${o.nome}</h1>
+            <p style="color:var(--accent); font-weight:bold;">${o.tipo}</p>
+            <p>Settore: <b>${o.id}</b> | Ripiano: <b>${o.ripiano}</b></p>
+            <p>Sezione: <b>${o.sezione || '-'}</b> | Profondità: <b>${o.profondita || '-'}</b></p>
+            <p style="font-size:0.7em; color:var(--text-dim); margin-top:10px;">ID UNIV: ${o.id_univoco}</p>
+        `;
+
+        const actionBtn = document.getElementById('action-buttons');
+        actionBtn.innerHTML = `<button class="${isOcc ? 'btn-success' : 'btn-danger'}" onclick="updateItemStatus('${isOcc ? 'DISPONIBILE' : 'OCCUPATO'}')">
+            ${isOcc ? 'RESO / RIMETTI A POSTO' : 'PRELEVA / USA OGGETTO'}
+        </button>`;
+    }
+
+    async function updateItemStatus(nuovoStato) {
+        if(!currentItem) return;
+        setLoading(50);
+        
+        // CORREZIONE DEFINITIVA PER ID_UNIVOCO
+        const idVal = String(currentItem.id_univoco).trim();
+        
+        const finalUrl = `${SCRIPT_URL}?action=updateStatus&id_univoco=${encodeURIComponent(idVal)}&stato=${encodeURIComponent(nuovoStato)}&t=${Date.now()}`;
+
+        const script = document.createElement('script');
+        script.src = finalUrl;
+        document.body.appendChild(script);
+        
+        // Update immediato in memoria per l'utente
+        currentItem.stato = nuovoStato;
+        
+        setTimeout(() => {
+            closeDetail();
+            syncWithCloud();
+        }, 1500);
+    }
+
+    async function cloudAction(act, extra = {}) {
+        const payload = { action: act, ...extra };
+
+        if (act === 'add') {
+            payload.nome = document.getElementById('add-nome').value.toUpperCase();
+            payload.tipo = document.getElementById('add-tipo').value;
+            payload.id = document.getElementById('add-pos').value.toUpperCase();
+            payload.ripiano = document.getElementById('add-rip').value;
+            payload.sezione = document.getElementById('add-sez').value.toUpperCase();
+            payload.profondita = document.getElementById('add-pro').value.toUpperCase();
+            payload.id_univoco = Math.floor(10000 + Math.random() * 90000);
+        }
+
+        const params = new URLSearchParams(payload).toString();
+        const script = document.createElement('script');
+        script.src = `${SCRIPT_URL}?${params}&t=${Date.now()}`;
+        document.body.appendChild(script);
+        
+        setTimeout(syncWithCloud, 2000);
+    }
+
+    function triggerAdmin() {
+        if (isAdmin) {
+            document.getElementById('modal-admin-panel').style.display = 'flex';
+            renderAdminList();
+        } else {
+            document.getElementById('modal-auth').style.display = 'flex';
+        }
+    }
+
+    function checkAuth() {
+        if(document.getElementById('auth-pass').value === "sudo1010") {
+            isAdmin = true;
+            document.getElementById('admin-main-btn').classList.add('admin-active');
+            document.getElementById('admin-main-btn').innerText = "PANNELLO ADMIN";
+            closeModals();
+            triggerAdmin();
+        } else { alert("Password errata"); }
+    }
+
+    function renderAdminList() {
+        const q = document.getElementById('adminFilter').value.toUpperCase();
+        const container = document.getElementById('admin-items-container');
+        container.innerHTML = "";
+        db.filter(o => o.nome && o.nome.toString().toUpperCase().includes(q)).slice(0, 30).forEach(o => {
+            const div = document.createElement('div');
+            div.className = 'admin-item-row';
+            div.innerHTML = `
+                <span style="font-size:0.8em">${o.nome} (#${o.id_univoco})</span>
+                <div class="admin-actions">
+                    <button class="small-btn btn-danger" onclick="adminDelete('${o.id_univoco}')">Elimina</button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function adminDelete(id) {
+        if(confirm("Eliminare definitivamente?")) cloudAction('delete', { id_univoco: id });
+    }
+
+    function switchTab(t) {
+        document.getElementById('admin-list-sec').style.display = t === 'list' ? 'block' : 'none';
+        document.getElementById('admin-add-sec').style.display = t === 'add' ? 'block' : 'none';
+        document.getElementById('t-list').classList.toggle('active', t === 'list');
+        document.getElementById('t-add').classList.toggle('active', t === 'add');
+    }
+
+    function closeModals() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); }
+    function closeDetail() { 
+        document.getElementById('detail-view').style.display = 'none'; 
+        document.getElementById('search-view').style.display = 'flex'; 
+        cerca();
+    }
+    function updateCount() { document.getElementById('count').innerText = db.length + " OGGETTI"; }
+    function setLoading(p) { document.getElementById('progress-bar').style.width = p + '%'; }
+</script>
+</body>
+</html>
